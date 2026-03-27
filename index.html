@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bonus Factor Radar Chart</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        /* Increased overall width of the main container */
+        .max-w-4xl {
+            max-width: 90%; /* Increase max width to use more screen space */
+            width: 100%;
+        }
+        /* Adjusted grid columns for wider chart area */
+        @media (min-width: 1024px) {
+            .lg\:grid-cols-chart {
+                grid-template-columns: 65% 35%; /* Chart takes 65%, controls take 35% */
+            }
+        }
+        .chart-container {
+            width: 100%;
+            height: auto;
+            min-height: 400px;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 flex justify-center">
+
+    <!-- Increased max-width of the container -->
+    <div class="max-w-4xl mx-auto bg-white shadow-xl rounded-xl p-6 md:p-10">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-extrabold text-indigo-700">Quarterly Performance Radar</h1>
+            <p class="text-gray-600 mt-2">Visualize Goal Line (Expectations) vs. Actual Points.</p>
+        </header>
+
+        <!-- Applied custom grid template for responsiveness -->
+        <main class="grid grid-cols-1 lg:grid-cols-chart gap-8">
+            
+            <!-- Chart Area -->
+            <div class="flex flex-col items-center justify-center border border-gray-200 rounded-lg p-4">
+                <div class="chart-container">
+                    <canvas id="performanceRadar"></canvas>
+                </div>
+            </div>
+
+            <!-- Controls and Inputs (The 35% section) -->
+            <div class="space-y-6">
+                
+                <!-- Level Selector -->
+                <div class="bg-gray-50 p-4 rounded-lg shadow-inner">
+                    <label for="level-select" class="block text-sm font-medium text-gray-700 mb-2">Select Employee Level</label>
+                    <select id="level-select" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out">
+                        <!-- Options will be populated by JS -->
+                    </select>
+                </div>
+
+                <!-- Actual Points Input -->
+                <div id="input-container" class="space-y-4">
+                    <!-- Removed (0-10/6) from title -->
+                    <h3 class="text-xl font-semibold text-gray-800 border-b pb-2">Enter Actual Quarterly Points</h3>
+                    <!-- Input fields populated by JS -->
+                </div>
+
+                <button id="update-chart-btn" class="w-full p-3 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition duration-200 ease-in-out shadow-md">
+                    Update Chart
+                </button>
+            </div>
+        </main>
+        
+        <!-- Note Section - Cleaned up text -->
+        <div class="mt-8 pt-4 border-t border-gray-200 text-sm text-gray-600 text-center">
+            The Goal Line shows the expected points for the selected level. The Actual Points show the employee's performance.<br>
+            Note: Client, People, and Practice max score is 10. Culture Impact max score is 6.
+        </div>
+    </div>
+
+    <script>
+        // --- DATA SETUP ---
+        // Indices: 0=Client, 1=People, 2=Practice, 3=Culture
+        // NEW POINTS: Consultant (8,5,8,4), Senior Consultant (9,7,6,3), Senior Advisor (7,6,9,3), Manager (9,7,4,5), Senior Manager (9,7,4,5), Junior Partner (10,7,4,4)
+        const EXPECTATION_DATA = {
+            'consultant': [8, 5, 8, 4],
+            'senior_consultant': [9, 7, 6, 3], 
+            'senior_advisor': [7, 6, 9, 3], 
+            'manager': [9, 7, 4, 5], 
+            'senior_manager': [9, 7, 4, 5], 
+            'junior_partner': [10, 7, 4, 4]
+        };
+
+        const LABELS = ['Client Impact', 'People Impact', 'Practice Impact', 'Culture Impact'];
+        // Culture Impact is at index 3, and its max score is set to 6 here.
+        const MAX_SCORES = [10, 10, 10, 6]; 
+
+        const LEVEL_NAMES = {
+            'consultant': 'Consultant',
+            'senior_consultant': 'Senior Consultant',
+            'senior_advisor': 'Senior Advisor',
+            'manager': 'Manager',
+            'senior_manager': 'Senior Manager',
+            'junior_partner': 'Junior Partner'
+        };
+
+        let radarChart;
+
+        // Function to create or update the Chart
+        function drawChart(goalData, actualData) {
+            const ctx = document.getElementById('performanceRadar').getContext('2d');
+
+            const data = {
+                labels: LABELS,
+                datasets: [
+                    {
+                        label: 'Goal Line (Expectation)',
+                        data: goalData,
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)', // Blue
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        pointBackgroundColor: 'rgba(59, 130, 246, 1)',
+                        pointBorderColor: '#fff',
+                        borderWidth: 3,
+                        tension: 0.1,
+                        fill: true,
+                    },
+                    {
+                        label: 'Actual Points (Performance)',
+                        data: actualData,
+                        backgroundColor: 'rgba(239, 68, 68, 0.2)', // Red
+                        borderColor: 'rgba(239, 68, 68, 1)',
+                        pointBackgroundColor: 'rgba(239, 68, 68, 1)',
+                        pointBorderColor: '#fff',
+                        borderWidth: 3,
+                        tension: 0.1,
+                        fill: true,
+                    }
+                ]
+            };
+
+            const config = {
+                type: 'radar',
+                data: data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    // Added layout padding to ensure labels are not cut off
+                    layout: {
+                        padding: {
+                            top: 20,
+                            right: 20,
+                            bottom: 20,
+                            left: 20 
+                        }
+                    },
+                    scales: {
+                        r: {
+                            angleLines: { color: '#e5e7eb' },
+                            grid: { color: '#e5e7eb' },
+                            // Suggested max is 10 for visual consistency on the chart
+                            suggestedMin: 0,
+                            suggestedMax: 10, 
+                            ticks: {
+                                beginAtZero: true,
+                                stepSize: 2,
+                                color: '#4b5563',
+                                backdropColor: 'transparent'
+                            },
+                            pointLabels: {
+                                font: { size: 14, weight: 'bold' },
+                                color: '#1f2937'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: {
+                            display: false,
+                        }
+                    }
+                }
+            };
+
+            if (radarChart) {
+                radarChart.data = data;
+                radarChart.update();
+            } else {
+                radarChart = new Chart(ctx, config);
+            }
+        }
+
+        // Function to populate the level selector dropdown
+        function populateLevelSelector() {
+            const select = document.getElementById('level-select');
+            for (const key in LEVEL_NAMES) {
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = LEVEL_NAMES[key];
+                select.appendChild(option);
+            }
+            select.addEventListener('change', updateInputsAndChart);
+        }
+
+        // Function to populate the input fields based on selected level
+        function updateInputsAndChart() {
+            const levelKey = document.getElementById('level-select').value;
+            const inputContainer = document.getElementById('input-container');
+            const goalData = EXPECTATION_DATA[levelKey];
+            
+            // Clear existing inputs
+            inputContainer.innerHTML = `
+                <h3 class="text-xl font-semibold text-gray-800 border-b pb-2">Enter Actual Quarterly Points</h3>
+            `;
+
+            // Create new input fields for each impact area
+            const actualData = [];
+            LABELS.forEach((label, index) => {
+                const safeLabelId = label.replace(/\s/g, '_').toLowerCase();
+                const maxScore = MAX_SCORES[index];
+                
+                const div = document.createElement('div');
+                div.className = 'flex items-center space-x-4';
+                
+                // Dynamically show the max score for Culture Impact
+                const labelText = `${label} (Goal: ${goalData[index]})` + (maxScore < 10 ? ` [Max ${maxScore}]` : '');
+
+                div.innerHTML = `
+                    <label for="${safeLabelId}" class="w-1/2 text-sm font-medium text-gray-700">${labelText}</label>
+                    <input type="number" id="${safeLabelId}" value="${goalData[index]}" min="0" max="${maxScore}" step="0.5" data-max-score="${maxScore}" class="w-1/2 p-2 border border-gray-300 rounded-lg text-center focus:ring-red-500 focus:border-red-500">
+                `;
+                inputContainer.appendChild(div);
+                actualData.push(goalData[index]); // Initialize actual data with goal data
+            });
+
+            // Draw the chart for the first time or update
+            drawChart(goalData, actualData);
+        }
+
+        // Function to read inputs and update chart data
+        function handleUpdateChart() {
+            const levelKey = document.getElementById('level-select').value;
+            const goalData = EXPECTATION_DATA[levelKey];
+            const actualData = [];
+            
+            LABELS.forEach(label => {
+                const safeLabelId = label.replace(/\s/g, '_').toLowerCase();
+                const inputElement = document.getElementById(safeLabelId);
+                let value = parseFloat(inputElement.value);
+                const maxScore = parseFloat(inputElement.getAttribute('data-max-score'));
+
+                // Basic validation against the area's max score
+                if (isNaN(value) || value < 0) value = 0;
+                if (value > maxScore) value = maxScore;
+                
+                // Update input value after validation
+                inputElement.value = value.toFixed(1); 
+                actualData.push(value);
+            });
+
+            drawChart(goalData, actualData);
+        }
+
+
+        // Initialization on Load
+        window.onload = function() {
+            populateLevelSelector();
+            // Select the first level and initialize the inputs and chart
+            document.getElementById('level-select').value = 'consultant';
+            updateInputsAndChart();
+
+            document.getElementById('update-chart-btn').addEventListener('click', handleUpdateChart);
+        };
+    </script>
+</body>
+</html>
